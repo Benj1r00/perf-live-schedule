@@ -64,6 +64,25 @@ export function formatCountdown(ms: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }
 
+const startsWeekFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const startsDateFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const endsTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const endedRelativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const hourFormatter = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
+
 /**
  * Short label for when an upcoming session starts, relative to `now`: a countdown within a day,
  * otherwise the weekday and time (`Fri 9:00 AM`), with the date when it is more than a week away.
@@ -72,30 +91,29 @@ export function formatStartsIn(startsAt: string, now: number): string {
   const start = Date.parse(startsAt);
   const remaining = start - now;
   if (remaining < DAY) return `Starts in ${formatCountdown(remaining)}`;
-  const options: Intl.DateTimeFormatOptions =
-    remaining < 7 * DAY
-      ? { weekday: 'short', hour: 'numeric', minute: '2-digit' }
-      : { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
-  return `Starts ${new Intl.DateTimeFormat(undefined, options).format(start)}`;
+  const formatter = remaining < 7 * DAY ? startsWeekFormatter : startsDateFormatter;
+  return `Starts ${formatter.format(start)}`;
 }
 
 /** `Ends 6:30 PM (in 1:12:40)` */
 export function formatEndsIn(endsAt: string, now: number): string {
   const end = Date.parse(endsAt);
-  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-  return `Ends ${time.format(end)} (in ${formatCountdown(end - now)})`;
+  return `Ends ${endsTimeFormatter.format(end)} (in ${formatCountdown(end - now)})`;
 }
 
 /** `Ended 2 days ago`, `Ended 3 hours ago`. */
 export function formatEndedAgo(endsAt: string, now: number): string {
   const elapsed = now - Date.parse(endsAt);
-  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-  if (elapsed < HOUR) return `Ended ${relative.format(-Math.round(elapsed / MINUTE), 'minute')}`;
-  if (elapsed < DAY) return `Ended ${relative.format(-Math.round(elapsed / HOUR), 'hour')}`;
-  return `Ended ${relative.format(-Math.round(elapsed / DAY), 'day')}`;
+  if (elapsed < HOUR) {
+    return `Ended ${endedRelativeFormatter.format(-Math.round(elapsed / MINUTE), 'minute')}`;
+  }
+  if (elapsed < DAY) {
+    return `Ended ${endedRelativeFormatter.format(-Math.round(elapsed / HOUR), 'hour')}`;
+  }
+  return `Ended ${endedRelativeFormatter.format(-Math.round(elapsed / DAY), 'day')}`;
 }
 
 /** `9 AM`, `14` - hour label in the browser locale. */
 export function formatHour(at: number): string {
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).format(at);
+  return hourFormatter.format(at);
 }

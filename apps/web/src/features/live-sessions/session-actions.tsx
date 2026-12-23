@@ -1,5 +1,6 @@
 import { type LiveSessionDto } from '@edtech/shared';
 import { CalendarPlus, Copy, MoreHorizontal } from 'lucide-react';
+import { memo } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,11 @@ async function copyDetails(session: LiveSessionDto): Promise<void> {
   toast.success('Session details copied');
 }
 
-export function SessionActions({ session }: { session: LiveSessionDto }) {
+export const SessionActions = memo(function SessionActions({
+  session,
+}: {
+  session: LiveSessionDto;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -66,4 +71,4 @@ export function SessionActions({ session }: { session: LiveSessionDto }) {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+});

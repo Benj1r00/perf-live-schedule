@@ -1,14 +1,23 @@
 import { CalendarClock, Radio } from 'lucide-react';
+import { memo } from 'react';
 
+import { useClockStore } from './clock-store';
 import { formatStartsIn, type ScheduleItem } from './schedule';
 
 interface NextSessionBannerProps {
   next: ScheduleItem | undefined;
   liveCount: number;
-  now: number;
 }
 
-export function NextSessionBanner({ next, liveCount, now }: NextSessionBannerProps) {
+function NextSessionCountdown({ startsAt }: { startsAt: string }) {
+  const label = useClockStore((s) => formatStartsIn(startsAt, s.now));
+  return <span className="text-muted-foreground tabular-nums">{` · ${label}`}</span>;
+}
+
+export const NextSessionBanner = memo(function NextSessionBanner({
+  next,
+  liveCount,
+}: NextSessionBannerProps) {
   if (liveCount === 0 && !next) return null;
   return (
     <div
@@ -26,13 +35,10 @@ export function NextSessionBanner({ next, liveCount, now }: NextSessionBannerPro
           <CalendarClock className="text-muted-foreground size-4" aria-hidden />
           <span>
             Next: <span className="font-medium">{next.session.title}</span>
-            <span className="text-muted-foreground tabular-nums">
-              {' · '}
-              {formatStartsIn(next.session.startsAt, now)}
-            </span>
+            <NextSessionCountdown startsAt={next.session.startsAt} />
           </span>
         </span>
       )}
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { LiveSessionStatus } from '@edtech/shared';
+import { type LiveSessionDto, LiveSessionStatus } from '@edtech/shared';
 import { Check, Loader2, Users, Video } from 'lucide-react';
 import { type CSSProperties, memo } from 'react';
 
@@ -8,14 +8,9 @@ import { TableCell, TableRow } from '@/components/ui/table';
 import { formatDateTimeRange } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
+import { useClockStore } from './clock-store';
 import { DayStrip } from './day-strip';
-import {
-  formatEndedAgo,
-  formatEndsIn,
-  formatStartsIn,
-  type ScheduleItem,
-  type SessionPhase,
-} from './schedule';
+import { formatEndedAgo, formatEndsIn, formatStartsIn, type SessionPhase } from './schedule';
 import { SessionActions } from './session-actions';
 
 /** The api answers 409 for these. */
@@ -33,16 +28,16 @@ const PHASE_STATUS: Record<SessionPhase, LiveSessionStatus | null> = {
 };
 
 interface SessionRowProps {
-  item: ScheduleItem;
-  now: number;
+  session: LiveSessionDto;
+  phase: SessionPhase;
   canJoin: boolean;
   joining: boolean;
   joinDisabled: boolean;
-  onJoin: () => void;
+  onJoin: (session: LiveSessionDto) => void;
   style?: CSSProperties;
 }
 
-function timingLabel({ session, phase }: ScheduleItem, now: number): string {
+function timingLabel(session: LiveSessionDto, phase: SessionPhase, now: number): string {
   switch (phase) {
     case 'upcoming':
       return formatStartsIn(session.startsAt, now);
@@ -55,16 +50,22 @@ function timingLabel({ session, phase }: ScheduleItem, now: number): string {
   }
 }
 
+function SessionTiming({ session, phase }: { session: LiveSessionDto; phase: SessionPhase }) {
+  const label = useClockStore((s) => timingLabel(session, phase, s.now));
+  return (
+    <span className={cn('text-sm', phase === 'live' && 'text-live font-medium')}>{label}</span>
+  );
+}
+
 export const SessionRow = memo(function SessionRow({
-  item,
-  now,
+  session,
+  phase,
   canJoin,
   joining,
   joinDisabled,
   onJoin,
   style,
 }: SessionRowProps) {
-  const { session, phase } = item;
   const joinable = !NOT_JOINABLE.includes(session.status);
   const live = phase === 'live';
 
@@ -87,12 +88,10 @@ export const SessionRow = memo(function SessionRow({
       </TableCell>
       <TableCell className="text-muted-foreground tabular-nums max-md:col-span-2 max-md:p-0 max-md:whitespace-normal">
         {formatDateTimeRange(session.startsAt, session.endsAt)}
-        <DayStrip startsAt={session.startsAt} endsAt={session.endsAt} now={now} />
+        <DayStrip startsAt={session.startsAt} endsAt={session.endsAt} />
       </TableCell>
       <TableCell className="tabular-nums max-md:col-span-2 max-md:p-0">
-        <span className={cn('text-sm', live && 'text-live font-medium')}>
-          {timingLabel(item, now)}
-        </span>
+        <SessionTiming session={session} phase={phase} />
       </TableCell>
       <TableCell className="max-md:p-0">
         <LiveSessionStatusBadge status={PHASE_STATUS[phase] ?? session.status} />
@@ -116,7 +115,7 @@ export const SessionRow = memo(function SessionRow({
               className="max-md:flex-1"
               disabled={joinDisabled}
               aria-label={`Join ${session.title}`}
-              onClick={onJoin}
+              onClick={() => onJoin(session)}
             >
               {joining ? <Loader2 className="animate-spin" aria-hidden /> : <Video aria-hidden />}
               Join

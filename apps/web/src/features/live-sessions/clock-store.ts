@@ -30,8 +30,13 @@ function retainClock(): () => void {
   };
 }
 
+/** Keeps the shared 1-second clock running while the component is mounted. */
+export function useRetainClock(): void {
+  useEffect(retainClock, []);
+}
+
 /** Current time that updates every second. */
 export function useNow(): number {
-  useEffect(retainClock, []);
+  useRetainClock();
   return useClockStore((s) => s.now);
 }

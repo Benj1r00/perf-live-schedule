@@ -5,7 +5,7 @@ import {
   type LiveSessionDto,
 } from '@edtech/shared';
 import { ArrowLeft, ExternalLink, Globe, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
 import { PATHS } from '@/app/paths';
@@ -37,6 +37,11 @@ import { useSchedule } from './use-schedule';
 /** A course schedule fits on one page; pagination is there for long-running courses. */
 const PAGE_SIZE = 50;
 const NO_SESSIONS: LiveSessionDto[] = [];
+const MAX_STAGGER_INDEX = 10;
+const ROW_STYLES: readonly CSSProperties[] = Array.from(
+  { length: MAX_STAGGER_INDEX + 1 },
+  (_, index) => ({ animationDelay: `${index * 30}ms` }),
+);
 
 export default function LiveSessionsPage() {
   const { id = '' } = useParams();
@@ -46,6 +51,7 @@ export default function LiveSessionsPage() {
   const course = useCourse(id);
   const sessions = useLiveSessions(id, { page, pageSize: PAGE_SIZE });
   const join = useJoinLiveSession(id);
+  const { mutate: joinSession } = join;
   const [joined, setJoined] = useState<(JoinLiveSessionResponse & { title: string }) | null>(null);
   const [search, setSearch] = useState('');
   const canJoin = canAccess(user?.role, ACCESS.liveSessions.join);
@@ -57,10 +63,13 @@ export default function LiveSessionsPage() {
   }, [items, search]);
   const schedule = useSchedule(visible);
 
-  const handleJoin = (session: LiveSessionDto) =>
-    join.mutate(session.id, {
-      onSuccess: (result) => setJoined({ ...result, title: session.title }),
-    });
+  const handleJoin = useCallback(
+    (session: LiveSessionDto) =>
+      joinSession(session.id, {
+        onSuccess: (result) => setJoined({ ...result, title: session.title }),
+      }),
+    [joinSession],
+  );
 
   return (
     <>
@@ -81,13 +90,7 @@ export default function LiveSessionsPage() {
             Times are shown in your time zone ({getTimeZone()}).
           </span>
         }
-        actions={
-          <NextSessionBanner
-            next={schedule.next}
-            liveCount={schedule.liveCount}
-            now={schedule.now}
-          />
-        }
+        actions={<NextSessionBanner next={schedule.next} liveCount={schedule.liveCount} />}
       />
 
       {sessions.isPending ? (
@@ -133,13 +136,13 @@ export default function LiveSessionsPage() {
                   {schedule.items.map((item, index) => (
                     <SessionRow
                       key={item.session.id}
-                      item={item}
-                      now={schedule.now}
+                      session={item.session}
+                      phase={item.phase}
                       canJoin={canJoin}
                       joining={join.isPending && join.variables === item.session.id}
                       joinDisabled={join.isPending}
-                      onJoin={() => handleJoin(item.session)}
-                      style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
+                      onJoin={handleJoin}
+                      style={ROW_STYLES[Math.min(index, MAX_STAGGER_INDEX)]}
                     />
                   ))}
                 </TableBody>
